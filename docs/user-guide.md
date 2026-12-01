@@ -77,6 +77,24 @@ within the same minute adds no entry.
 To restart earlier work, click **Continue** on its entry. A new timer starts with the same
 description, project, task, and tags.
 
+### Mark meetings and set a timebox
+
+Every entry has a type: **Work**, **Meeting**, **Review**, or **Other**. A new timer starts as
+**Work**. To change it, click the type icon next to the project on the timer bar, or on an entry
+row. You can change the type before you start, while the timer runs, and after it stops. Undo
+brings back the old type.
+
+For a meeting that repeats, pick **Meeting** and turn on **Recurring**. Type a series name, such as
+**Daily stand-up**. The field suggests names you used before. Names that differ only in case or
+spaces count as one series. If you change the type away from **Meeting**, HourLog clears the series.
+
+To keep a meeting short, click the alarm clock icon on the timer bar and pick 15, 25, or 50
+minutes, or type a custom number from 1 to 480. HourLog sends a notification at 80% of the timebox
+and another at 100%. Each one comes once per entry. The notifications come from the HourLog
+service, so they arrive even when no browser tab is open. The running timer shows the minutes used,
+such as **21/25 min**. If you change the timebox while the timer runs, the notifications follow the
+new length. HourLog skips a notification for a point the timer has already passed.
+
 ### Add time by hand
 
 Press `M` or click the mode switch to add an entry with a start and an end time. Durations accept
@@ -91,6 +109,11 @@ next day.
 - Click a description, project, time, or date to change it in place.
 - Open the **More actions** menu on an entry to round it up, split it, duplicate it, edit its
   custom fields, or delete it.
+- To copy an entry to another day, open its **More actions** menu, click **Copy to day**, pick the
+  day, and click **Copy**. On a group of identical entries, the group's **More actions** menu copies
+  every entry of the group. Each copy keeps its start time, duration, project, tags, and custom
+  fields, so an entry that ends after midnight still does. You can't copy a running entry, or copy
+  onto a booked day.
 - Right-click the project of an entry, or press Shift+F10 on it, for two more options:
   - **Go to project** opens the project's edit dialog on the Projects page.
   - **Copy** puts one value of the entry on the clipboard: the project, the duration, or a custom
@@ -116,6 +139,27 @@ On the **Planner** page, `N` and `/` focus the quick-add field.
 On a long page, such as **Settings**, **Projects**, or **Timesheet**, a button with an up arrow appears in the
 bottom-left corner after you scroll down. Click it, or press `Enter` when it has focus, to go back to the top.
 Focus then moves to the page tab, so you can go on with the keyboard.
+
+### Know when to stop billable work
+
+If you have a weekly target, a note with an hourglass sits next to **Week total** on the **Tracker**
+page. It shows the time left until the target, such as **2:50 left**. Hover over it or give it focus
+to see:
+
+- Your billable time this week against the target. Projects outside targets don't count. Hours
+  moved in from last week count, and hours you moved on to next week don't. The **Today** and
+  **Week** totals at the top of the page count them the same way.
+- With a timer running, the time to stop billable work, such as **Stop billable work at 17:00**.
+- Without a timer, how much more billable work fits in the week.
+- A forecast: the time left, how much that is per working day left, and the day and time you reach
+  the target if you keep to your working hours from now on. If the working hours left in the week
+  aren't enough, it says so. The **Analytics** overview shows the same line when the period includes
+  today.
+
+The note turns amber shortly before the target. After the target it shows how much you are over it.
+
+HourLog also sends a notification when a running timer reaches the weekly target, and a heads-up 30
+minutes before it. Change or turn them off in **Settings** > **Working hours and reminders**.
 
 ### When your PC sleeps
 
@@ -147,8 +191,9 @@ You can't change a cell while its timer runs. Stop the timer first.
 
 ## Book your hours
 
-Booking means that you export a week of rounded hours and enter them in the system where your
-company records time. After you book a week, HourLog locks its entries so that the booked totals
+Booking means that you export a week of hours and enter them in the system where your company
+records time. The booking export uses the exact hours and minutes, as the **Timesheet** page shows
+them. Rounding is only for the timer and the reports. After you book a week, HourLog locks its entries so that the booked totals
 can't drift.
 
 ### Export a week for booking
@@ -156,22 +201,98 @@ can't drift.
 1. On the **Timesheet** page, open the week.
 2. Click **Export for booking**. HourLog checks every entry in the week.
 3. Review the result:
-   - If every entry has a project and its required fields, download the CSV.
+   - If every entry has a project and its required fields, you can download the file.
    - If some entries need a fix, fix them on the **Tracker** page, or click
      **Leave them out and download** and book them later.
-4. Enter the hours in your booking system.
-5. Click **Mark as booked**. HourLog locks the week.
+4. Under **Layout**, pick the shape of the file:
+   - **One row per day** has one row per date, project, and task.
+   - **Week grid** has one row per project and task, with a column per day from Sunday to Saturday
+     and one description for the whole row. Use it when your booking system takes a week at a time.
+5. Under **File**, pick **CSV** or **Excel**. Pick **Excel** if you open the file in a spreadsheet.
+   A CSV has no cell types, so a spreadsheet can turn a code such as `02217` into the number 2217.
+   The Excel file keeps text fields as text.
+6. Optional: To see the file before you download it, click **Preview**. The dialog widens and shows
+   the rows and columns of the file. The preview follows the layout that you pick. The Excel file
+   has the same rows, with the column names in the app language.
+7. Click **Download**. HourLog remembers the layout and the file type for the next export.
+8. Enter the hours in your booking system.
+9. Click **Mark as booked**. HourLog locks the week.
 
-The CSV has one row per date, project, and task. Each row contains:
+If you don't book some of your time, such as personal projects, turn off **Bookable in the external
+time tracking system** in the project dialog. To leave out every project of a client, turn it off
+in the client dialog. The booking check and the export then skip that time. The time still shows
+in the tracker, the timesheet, and the reports.
+
+In the **Week grid** layout, HourLog builds the description of a row from what you worked on:
+
+- Each Jira key shows once, with its whole title. The activity with the most time comes first.
+- An activity without a Jira key that has a meeting word, such as `Daily standup`, doesn't show by
+  name. All meetings of the row become the tag `meetings` at the end.
+- The text stays under the limit of your booking system. If it's too long, the smallest activities
+  lose their title first, and then become a count such as `+2`.
+
+Set the limit and the meeting words in **Settings > Booking**. The weeks in the grid start on
+Sunday, so a week that you track from Monday to Sunday gives two sets of rows: one for Monday to
+Saturday, and one for Sunday.
+
+In the **One row per day** layout, each row contains:
 
 - The client, project, and task.
 - The custom fields of the project and the task, such as a booking code.
-- The hours rounded to the step that you set in **Settings > Booking**, and the exact hours.
-- A memo that lists what you worked on, with the rounded hours split across the activities. An
-  activity is the first Jira key in a description, or the description itself.
+- The hours, exact to the minute.
+- A memo that lists what you worked on, with the hours split across the activities. An activity is
+  the first Jira key in a description, or the description itself.
 
 You can also export the booking CSV for any period from the **Analytics** page. Open the export
-menu and choose **For booking, rounded with a memo**.
+menu and choose **For booking, with a memo**.
+
+### Book no more than your weekly target
+
+If you may book only up to your weekly target, such as 40 hours, you can move the extra hours to the
+next week without changing your entries. Your entries keep the time you worked. The booking export
+uses the time you book.
+
+The **Timesheet** page shows two totals above the grid:
+
+- **Worked**: the time in your entries.
+- **Booked**: the time you will book. Projects outside booking or outside targets don't count.
+
+The grid hides the rows of projects that you don't book, such as those of a personal client, and
+leaves their time out of **Worked** and the day totals. To see them, select **Show time you don't
+book**. HourLog remembers the choice in this browser.
+
+When **Booked** is above the weekly target, the line shows how much, such as **7:25 over the 40:00
+target**. To move the extra hours, do the following:
+
+1. Click **Move surplus to next week**.
+2. The dialog groups the cells by day. Days over your daily target come first, the longest day at the
+   top, with their total and how much they are over. For each cell that you want to move time from,
+   type how much to move, or click **All**. On a day over the target, **Take** next to a cell, such
+   as **Take 2:30**, moves exactly what the day is over, so the day comes down to the target. The
+   day total shows what it becomes.
+
+   To let HourLog choose, click **Fill from the longest days**. It takes time from the days over the
+   daily target until they are back at it, the longest day first. If the week is still over the
+   target, the rest comes from the end of the week.
+3. Click **Move**.
+
+The time moves to the first day of the next week, on the same project and task. The booking export
+of that day lists the work that the hours came from. To take the move back, click **Undo** in the
+toast.
+
+A cell that moved time out or in shows its booked time under the worked time, with an arrow. Hover
+over it or give it focus to see each move. The day and week totals do the same. The **Moved hours**
+list under the grid shows every move out of the week and into it. To remove a move, click the **X**
+next to it. If the next week moved some of that time on again, remove that later move first.
+
+Moved time counts toward the next week. If that week also goes over the target, you can move its
+surplus on, including the hours that came in.
+
+You can't move time out of a booked week or into one. If you shorten an entry after a move, so that
+a cell moved out more than it holds, the cell shows a warning and the booking check lists it.
+
+When you export a week or click **Mark as booked** while the week is still over the target, HourLog
+warns you. Click **Move surplus** to fix it, or click **Book anyway**.
 
 ### Locked weeks
 
@@ -180,8 +301,9 @@ days. The **Tracker** page marks booked days.
 
 To change a booked week, open it on the **Timesheet** page and click **Unlock week**.
 
-The **Timesheet** tab shows a badge when a finished week isn't booked yet. A banner on the page
-lists those weeks so that you can open each one.
+The **Timesheet** tab shows a badge when a finished week isn't booked yet. On a week that isn't
+booked, a banner lists those weeks so that you can open each one. A booked week shows no warnings:
+neither that banner nor the surplus over the target.
 
 ## Plan your work
 
@@ -274,8 +396,8 @@ notes. Notes are in the daily backups and the full export.
 ## Analyze your time
 
 The **Analytics** page shows where your hours went for any period, from this week to the last 12
-months, or for custom dates. Filter by client, project, task, tag, booked status, or text. The
-task filter appears after you pick a project.
+months, or for custom dates. It opens on this week. Filter by client, project, task, tag, booked
+status, or text. The task filter appears after you pick a project.
 
 The page has three views:
 
@@ -298,6 +420,45 @@ The **Overview** shows the following:
 Turn on rounding to round each date, project, and task, and to see the difference against the
 exact time. Rounding uses the step that you set in **Settings > Booking**. HourLog stores exact
 times to the minute.
+
+### Watch your meeting time
+
+The **Overview** shows a **Meetings** card: meeting hours as a share of all hours in the period,
+with the time split by type. The share follows the period and the filters. The **Summary** view,
+and the PDF and Excel summaries, show the same figure under the totals.
+
+If meetings take more of the current week than your limit, a banner at the top of **Analytics**
+shows the share and the limit. Click **Hide for this week** to hide it until next week. Set the
+limit in **Settings** > **Working hours and reminders** > **Max meeting share per week**. The
+default is 30%. Set 0 to turn the warning off.
+
+### See your work patterns
+
+The **Overview** has three cards about how your time is spread. They follow the period and the
+filters, and they show time only.
+
+- **After hours**: the time before your working hours, after them, and on days off, with its share of
+  all time and the days with the most. Set your working days and hours in **Settings** > **Working
+  hours and reminders**. The card also lists entries that look like a forgotten timer: 10 hours or
+  more, or crossing midnight. Projects outside targets, such as on-call standby, are never on that
+  list. Check them on the **Tracker** page.
+- **Long days**: how many days went over your daily target by more than one and two hours, the time
+  above the target on them, the longest run of such days in a row, and the longest days.
+- **Focus**: per worked day, how many activities you touched and how often you switched between
+  them, the average uninterrupted block, and the share of time in blocks of 90 minutes or more. An
+  activity is a Jira key, or else the description. Entries on one activity with gaps of up to 5
+  minutes form one block.
+
+### Review recurring meetings
+
+The first time you open HourLog in a new month, a dialog lists every recurring meeting series with
+time last month. For each one, answer the question "Would anyone notice if this meeting
+disappeared?" with **Yes**, **No**, or **Unsure**, and add a note if you want. Click **Save
+answers** to store them.
+
+Click **Later** to close the dialog. **Analytics** then shows a notice with **Open review**. The
+**History** tab lists your saved answers by month, newest first. If you answer a month again, the
+new answer replaces the old one.
 
 ### See what your time earns
 
@@ -376,9 +537,10 @@ back to the client rate. See [See what your time earns](#see-what-your-time-earn
 Some time isn't part of your working hours, such as on-call standby. To keep it out of the daily
 and weekly targets, turn on **Don't count toward the daily and weekly targets** in the project
 dialog. The project then shows an **Outside targets** badge. Its time doesn't fill the progress
-bars in the header and the tray, and it doesn't count for the end-of-day reminder. It still counts
-everywhere else: on the **Tracker**, **Timesheet**, and **Analytics** pages and in every export,
-including the booking CSV.
+bars in the header and the tray, and it doesn't count for the end-of-day reminder. The
+**Analytics** page and the exports you start there leave it out, unless you pick the project in the
+**Project** filter. It still counts on the **Tracker** and **Timesheet** pages and in the booking
+CSV.
 
 Archive a project or task when you no longer use it. Archived items stay on old entries. Turn on
 **Show archived** to see them.
@@ -411,8 +573,10 @@ on again to see them.
 
 ### Custom fields
 
-The **Custom fields** page adds extra fields to entries, projects, or tasks. For example, add a
-booking code to projects. Custom fields show up in reports and exports.
+The **Custom fields** page adds extra fields to entries, clients, projects, or tasks. For example,
+add a booking code to projects, or a VAT number to clients. Entry, project, and task fields show up
+in reports and exports. You fill in and read client fields in the client dialog, and the full
+export keeps them.
 
 A field can be required. HourLog warns you about entries that miss a required field, and the
 booking check lists them.
@@ -434,7 +598,7 @@ looking at.
 
 - **Appearance**: the theme, UI size, and accent color. Your browser stores this choice. The
   palette button in the header changes it too.
-- **Language**: English or Romanian. **System** follows the language of your browser and of
+- **Language**: English, Romanian, or Russian. **System** follows the language of your browser and of
   Windows. The choice applies to the app, error messages, reminders, the PDF and Excel reports,
   and the widget. CSV and JSON exports keep English column names, so other tools can read them.
 - **Tracking**: the first day of the week, the time and duration formats, rounding when you stop a
@@ -443,10 +607,17 @@ looking at.
   - No timer running, after a number of minutes. It repeats every hour.
   - A long-running timer, once per timer.
   - An end-of-day summary when today is under the daily target.
+  - Weekly target reached, when a running timer reaches the weekly target, with an optional
+    heads-up 15, 30, or 60 minutes before.
+  - **Max meeting share per week**: Analytics warns when meetings take more of the current
+    week. The default is 30%. 0 turns the warning off.
   - Desktop notifications from the browser. Leave them off when the tray icon runs, or you get
     each reminder twice.
-- **Booking**: the rounding step for booked hours, and a weekly reminder to book the week. The
-  reminder comes only when the week has time that isn't booked yet.
+- **Booking**: the rounding step for the **Analytics** reports, the step your booking system takes
+  time in (10 minutes by default), the longest description and the meeting words for the week grid
+  export, and a weekly reminder to book the week. The booking preview rounds each day to the step
+  and keeps the week total exact. The reminder comes only when
+  the week has time that isn't booked yet.
 - **Backup**: HourLog backs up the database once a day while it runs. Click **Back up now** for an
   extra backup, or download a backup file.
 - **Export and import everything**: one JSON file with all your data. Use it to move HourLog to

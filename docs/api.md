@@ -24,6 +24,17 @@ own scripts all use it. This page lists every endpoint.
 The C# records behind these shapes are in `src/HourLog.Application/Contracts`. The TypeScript
 copies are in `src/HourLog.Web/src/lib/types.ts`.
 
+## OpenAPI description
+
+The service publishes an OpenAPI description of every endpoint at
+`http://localhost:5280/openapi/v1.json`. A script or an assistant can read it to find the paths
+and their parameters. The description is generated from the code, so a new endpoint shows up
+without a change to this page.
+
+The timesheet and booking endpoints carry a summary and their response shape. A summary that
+starts with `Read-only.` means that the call changes nothing. The other endpoints list their path,
+tag, and parameters only.
+
 ## Example
 
 Start a timer from PowerShell:
@@ -44,7 +55,7 @@ curl "http://localhost:5280/api/booking/export?from=2026-11-02&to=2026-11-08"
 | Method | Path | Body | Returns |
 | --- | --- | --- | --- |
 | GET | `/timer` | | The running `EntryDto`, or `204` when no timer runs |
-| POST | `/timer/start` | `{ description, projectId?, taskId?, tagIds? }` | `SaveResult`. Stops any running timer first |
+| POST | `/timer/start` | `{ description, projectId?, taskId?, tagIds?, type?, seriesName?, timeboxMinutes? }` | `SaveResult`. Stops any running timer first |
 | POST | `/timer/stop` | | `SaveResult`, or `204` when no timer runs |
 | POST | `/entries/{id}/continue` | | `SaveResult` with a new running entry that copies the details |
 | GET | `/timer/sleep` | | `SleepGapDto` when the PC slept while the timer ran, or `204` |
@@ -55,6 +66,11 @@ The sleep actions are:
 - `Keep`: count the time the PC slept.
 - `Discard`: stop the timer at the moment the PC went to sleep.
 - `DiscardAndContinue`: stop the timer at that moment and start it again when the PC woke up.
+
+`type` is `Work`, `Meeting`, `Review`, or `Other`, and defaults to `Work`. `seriesName` names a
+recurring meeting series, up to 100 characters, and only a `Meeting` keeps it. `timeboxMinutes`
+takes 1 to 480. The service sends a `timebox-soon` notification at 80% and a `timebox` notification
+at 100%, once each per entry.
 
 ## Entries
 
@@ -68,19 +84,26 @@ The sleep actions are:
 | DELETE | `/entries/{id}` | | `{ changeBatchId }` |
 | POST | `/entries/{id}/duplicate` | | `SaveResult` |
 | POST | `/entries/{id}/split` | `{ at }` | Both halves |
+| POST | `/entries/copy` | `{ ids, date }` | `{ entries, overlaps, changeBatchId }`. Copies stopped entries to `date` with the same local start time and duration. One undo |
 | POST | `/entries/{id}/round-up` | `{ minutes? }` | `SaveResult`. Moves the end so the duration rounds up to the next step |
-| POST | `/entries/bulk` | `{ ids, projectId?, taskId?, tagIds?, delete? }` | `{ changeBatchId, count }` |
+| POST | `/entries/bulk` | `{ ids, projectId?, taskId?, tagIds?, setType?, type?, seriesName?, delete? }` | `{ changeBatchId, count }` |
 | POST | `/undo/{changeBatchId}` | | `204` |
 | GET | `/suggestions?q&limit` | | Earlier descriptions with their project, task, and tags |
 
 `EntryInput` is `{ description, date?, start, end?, duration?, projectId?, taskId?, tagIds?,
-customFields? }`:
+customFields?, type?, seriesName?, timeboxMinutes? }`:
 
 - `start` and `end` take `HH:mm` together with `date`, or a full ISO time.
 - If `end` is earlier than `start`, the entry ends the next day.
 - `duration` takes `1.5`, `1:30`, `90m`, `1h30`, or `1h 30m`. A bare number means hours.
 - `customFields` maps a custom field id to its value. Leave it out on an update to keep the stored
   values.
+- `type`, `seriesName`, and `timeboxMinutes` work as on `/timer/start`. Leave one out to keep the
+  stored value. An empty `seriesName` or a `timeboxMinutes` of `0` clears it. A changed timebox on
+  a running entry marks the thresholds it has already passed as sent.
+- In `/entries/bulk`, `setType: true` sets `type` and `seriesName` on every entry.
+
+`EntryDto` has `type`, `seriesName`, and `timeboxMinutes` too.
 
 `SaveResult` is `{ entry, overlaps, changeBatchId }`. `overlaps` lists other entries that share
 time with the saved one. Overlaps are allowed. Pass `changeBatchId` to `/undo` to revert the
@@ -91,7 +114,7 @@ whole change.
 | Method | Path | Body |
 | --- | --- | --- |
 | GET | `/projects?includeArchived` | |
-| POST | `/projects` | `{ name, clientId?, color?, customFields?, hourlyRate?, excludedFromTargets? }`. With `excludedFromTargets` on, the time of the project doesn't count in `/progress` |
+| POST | `/projects` | `{ name, clientId?, color?, customFields?, hourlyRate?, excludedFromTargets?, excludedFromBooking? }`. With `excludedFromTargets` on, the time of the project doesn't count in `/progress`. With `excludedFromBooking` on, the booking check, export, and preview leave the project out |
 | PUT | `/projects/{id}` | The POST body plus `archived`. A missing `hourlyRate` removes the project rate |
 | PUT | `/projects/{id}/archived` | `{ archived }`. Changes only the archived flag and skips the custom field checks |
 | DELETE | `/projects/{id}` | Deletes a project with no entries. Returns `{ changeBatchId, entries }`. A project with entries gives 400 |
@@ -99,8 +122,8 @@ whole change.
 | POST | `/projects/{id}/tasks` | `{ name, customFields? }` |
 | PUT | `/tasks/{id}` | `{ name, archived, customFields? }` |
 | GET | `/clients` | |
-| POST | `/clients` | `{ name, logoUrl?, hourlyRate?, currency? }` |
-| PUT | `/clients/{id}` | `{ name, archived, logoUrl?, hourlyRate?, currency? }`. A missing `logoUrl` removes the logo, a missing `hourlyRate` removes the rate, and a missing `currency` means `EUR` |
+| POST | `/clients` | `{ name, logoUrl?, hourlyRate?, currency?, customFields?, excludedFromBooking? }`. A missing `customFields` skips the required field check. With `excludedFromBooking` on, the booking check, export, and preview leave out all projects of the client |
+| PUT | `/clients/{id}` | `{ name, archived, logoUrl?, hourlyRate?, currency?, customFields?, excludedFromBooking? }`. A missing `logoUrl` removes the logo, a missing `hourlyRate` removes the rate, a missing `currency` means `EUR`, a missing `customFields` keeps the stored values, and a missing `excludedFromBooking` makes the client bookable again |
 | GET | `/tags?includeArchived` | |
 | POST | `/tags` | `{ name }` |
 | PUT | `/tags/{id}` | `{ name, archived }` |
@@ -113,7 +136,7 @@ endpoints, the `tagIds` fields, and the exports still work, and stored tags stay
 `moneyInExports` in `SettingsDto` is `false` by default. It lets the `summary-csv` and `xlsx` report
 exports carry rates and earnings when `hourlyRatesEnabled` is on too. The full export ignores it.
 
-`language` in `SettingsDto` is `system`, `en`, or `ro`. It sets the language of error messages
+`language` in `SettingsDto` is `system`, `en`, `ro`, or `ru`. It sets the language of error messages
 (`title`, `detail`, and the field errors), reminders, and the PDF and Excel reports. `system` follows
 the Windows display language. CSV and JSON exports stay English.
 
@@ -139,7 +162,7 @@ return these fields.
 | PUT | `/custom-fields/{id}` | The POST body plus `archived`. You can't change `type` or `level` |
 
 - `type` is `Text`, `Number`, `List`, or `Checkbox`.
-- `level` is `Entry`, `Project`, or `Task`.
+- `level` is `Entry`, `Client`, `Project`, or `Task`.
 - Validation errors use keys such as `customFields.Location`.
 
 ## Routing rules
@@ -169,6 +192,9 @@ Every report takes these query parameters:
   aren't booked.
 - `q`: optional text or Jira key.
 - `rounding`: optional step in minutes, from 0 to 60. `0` turns rounding off.
+- `withinTargets`: optional. `true` leaves out the entries of projects that don't count toward the
+  targets, such as on-call standby. Entries without a project stay. The **Analytics** page sends it
+  unless you pick a project.
 
 | Method | Path | Extra query | Returns |
 | --- | --- | --- | --- |
@@ -181,6 +207,17 @@ Every report takes these query parameters:
 Notes:
 
 - Reports split entries that cross midnight and count only the days in the period.
+- `/reports/analytics` has `workPattern`, in time only:
+  - `afterHours`: time before work, after work, and on non-working days, from the working hours and
+    days in the settings, with its `share` of all time and the five days with the most.
+  - `suspicious`: entries that start in the period and last 10 hours or more or cross midnight. An
+    end at midnight doesn't count as crossing. `count` is all of them, `entries` the 20 longest.
+  - `longDays`: days over the daily target (8 hours without one) by more than one and two hours,
+    `secondsAboveTarget` on the first kind, `longestRun` of such calendar days in a row, and the five
+    longest days with their main project.
+  - `focus`: per worked day, activities and switches on average, `averageBlockSeconds`, and
+    `deepWorkShare`: the time in blocks of 90 minutes or more. A block is a run of entries on one
+    activity (first Jira key, else the description) with gaps of 5 minutes or less.
 - Rounding applies to each date, project, and task row.
 - `hourlyRatesEnabled` echoes the setting of the same name, which is `false` by default. When it is
   `false`, every rate and earnings value is `null`, `earningsTotals` is empty, and the `summary-csv`
@@ -217,11 +254,14 @@ Notes:
 | --- | --- | --- | --- |
 | GET | `/timesheet?date` | Any day of the week. Defaults to today | `TimesheetDto` |
 | PUT | `/timesheet/cell` | `{ date, projectId, taskId, seconds, mode }` | `{ timesheet, changeBatchId }` |
+| POST | `/timesheet/carryovers` | `{ items: [{ date, projectId, taskId, seconds }] }` | `{ timesheet, changeBatchId }` |
+| DELETE | `/timesheet/carryovers/{id}` | | `{ timesheet, changeBatchId }` |
 | GET | `/booking` | | `{ periods, openWeeks }` |
 | POST | `/booking` | `{ from, to }`, at most 31 days | `201` with the booked period |
 | DELETE | `/booking/{id}` | | `204` |
-| GET | `/booking/check?from&to` | | `{ from, to, issues }` |
-| GET | `/booking/export?from&to&rounding&skipIncomplete` | | The booking CSV |
+| GET | `/booking/check?from&to` | | `{ from, to, issues, shortfalls, overTarget }` |
+| GET | `/booking/export?from&to&rounding&skipIncomplete&layout&format&weekStart` | | The booking export, as CSV or as an Excel workbook |
+| GET | `/booking/preview?week&weekStart&skipIncomplete&external` | | The week grid of one week as JSON, with booked minutes per day |
 
 ### Timesheet cells
 
@@ -241,6 +281,37 @@ When you set a cell, the service does the following:
 
 The whole edit is one change batch, so `/undo/{changeBatchId}` reverts it.
 
+### Booked hours and carry-overs
+
+Entries hold the time you worked. Booked time is what you book: the worked time of a cell, minus
+the time moved out of it, plus the time moved into it. Carry-overs never change entries.
+
+`TimesheetDto` has these booked fields:
+
+- Each cell: `bookedSeconds`, `movedOutSeconds`, `movedInSeconds`, and `shortfallSeconds`, the time
+  moved out that the cell no longer holds. `bookedSeconds` is never below `0`.
+- Each row: `counted`, which is `true` when the row counts toward booking and targets, `bookable`,
+  which is `false` when the project or its client is excluded from booking, and `bookedSeconds`. Time
+  without a project counts but can't move.
+- Each day: `bookedSeconds`.
+- The week: `bookedSeconds`, `targetSeconds` (the weekly target, `0` for none), `surplusSeconds`, and
+  `carryOvers`, the moves out of the week and into it.
+
+Booking uses exact minutes: the timesheet, the check, and the export by default. The booking
+rounding setting only rounds the **Analytics** reports. The preview returns exact minutes and booked
+minutes, which follow the booking granularity setting. See [Booked minutes](#booked-minutes).
+
+`POST /timesheet/carryovers` moves whole minutes out of cells of one week to the first day of the
+next week, on the same project and task. It returns `400` when the items come from more than one
+week, an amount isn't a whole number of minutes, the row doesn't count or has no project, the cell
+has a running timer, or an amount is more than the cell's booked time. It returns `409` when the
+source day or the target day is booked.
+
+`DELETE /timesheet/carryovers/{id}` puts the time back on its source day. It returns `400` when time
+from the target cell has moved on to a later week. Remove that later move first.
+
+Both calls are one change batch, so `/undo/{changeBatchId}` reverts them.
+
 ### Booked periods
 
 - `POST /booking` fails with `400` when the days overlap a booked period, or when the running timer
@@ -253,19 +324,133 @@ The whole edit is one change batch, so `/undo/{changeBatchId}` reverts it.
 ### Booking check and export
 
 `/booking/check` lists entries that have no project, or that miss a required entry, project, or
-task field.
+task field. `shortfalls` lists cells that moved out more time than they hold. `overTarget` lists the
+weeks of the period whose booked time is above the weekly target.
 
-`/booking/export` returns one CSV row per date, project, and task with these columns:
+The export and the preview use booked hours: carry-overs are taken off their source day and added
+on their target day, with the activities of their source.
+
+`/booking/preview` also returns:
+
+- `overTarget`: the week, when its booked time is above the weekly target.
+- `shortfalls`: cells that moved out more time than they hold.
+- `carryOvers`: the moves of the week. Each has `direction` (`in` for time from the week before, `out`
+  for time moved to the next week), `sourceDate`, `targetDate`, `project`, `task`, and exact
+  `minutes`. Moved-in time is already in `rows`, on its target day, so that day can hold more than was
+  worked on it.
+
+The check, the export, and the preview leave out the entries of a project with
+`excludedFromBooking`, and of every project of a client with `excludedFromBooking`. Entries without
+a project stay in, and the check flags them.
+
+`/booking/export` takes these optional parameters:
+
+- `layout`: `days` (default) gives one row per date, project, and task. `week` gives one row per
+  week, project, and task, with a column per day.
+- `format`: `csv` (default) or `xlsx`. A CSV has no cell types, so a spreadsheet can read a text
+  value such as `02217` as the number 2217. The workbook stores text fields as text and hours as
+  numbers.
+- `weekStart`: the first day of a week in the `week` layout, such as `Monday`. The default is
+  `Sunday`.
+
+With `layout=week`, each row has these columns:
+
+- `Week`: the date of the first day of the week. A period that covers parts of two weeks gives two
+  rows per project and task.
+- `Client`, `Project`, `Task`, and one column per project field and per task field.
+- `Description`: one text for the whole week, for example
+  `LOCK-7 Fix the label printer; LOCK-12 Locker firmware; meetings`. Each Jira key shows once with
+  its whole title, the activity with the most time first. An activity without a
+  Jira key that has one of the `bookingMeetingWords` of `SettingsDto` becomes the tag `meetings`.
+  The text stays under `bookingDescriptionMaxLength` characters: first the smallest activities lose
+  their title, then the tag goes, then the smallest activities become a count such as `+2`.
+- Seven day columns, such as `Sun` to `Sat`, with the hours. A day without time is empty.
+- `Total`.
+
+`/booking/preview` returns the `week` layout of one week as JSON. It reads only and changes
+nothing, so a script or an assistant can get the whole week in one call:
+
+```bash
+curl "http://localhost:5280/api/booking/preview?week=2026-11-09"
+```
+
+- `week`: any day of the week. The default is today.
+- `weekStart`: the first day of the week, such as `Monday`. The default is `Sunday`. `from`, `to`,
+  and the seven days of each row all start on this day.
+- `skipIncomplete` works as in `/booking/export`.
+- `external`: hours that the booking system already has, as `code:yyyy-MM-dd:minutes`, such as
+  `external=40135:2026-11-25:30`. Repeat the parameter or split items with commas. The day must
+  fall in the week. A wrong item returns `400`.
+
+The response has `contractVersion`, now `1`. It goes up when a field is removed or renamed or
+changes its meaning. New fields keep it. A tool that reads the preview should check it and stop
+on a version it doesn't know. `docs/booking-preview-contract.txt` lists every field, and a test
+fails when the response and the list differ.
+
+The response is `{ from, to, firstDay, roundingMinutes, rows, totalHours, issues }`. The
+`roundingMinutes` of the reports is always `0` here:
+
+- Each row is `{ weekStart, client, project, task, projectFields, taskFields, fields, description,
+  activities, days, totalHours }`. `projectFields` and `taskFields` map a custom field name to its
+  value. `fields` holds both, and a task field wins over a project field with the same name. Use
+  it for a value that a task can override, such as the booking task of a project that books to
+  more than one task.
+- The preview never cuts text. `description` ignores `bookingDescriptionMaxLength`. Only the file
+  exports apply that limit. The description still lists each Jira key once and replaces meetings
+  with the tag `meetings`.
+- `activities` has one `{ description, minutes }` per activity, with the description exactly as you
+  entered it, meetings included, and its exact tracked minutes.
+- `days` has seven items of `{ date, day, hours, minutes, duration, minutesExact, minutesBooked,
+  durationBooked, external }`. `minutes`, `minutesExact`, `duration`, and `hours` are exact.
+  `minutesBooked` and `durationBooked`, such as `0:20`, are the time to enter in the booking
+  system. `external` is `true` on a day that the booking system already has: it books `0`.
+- Each row and the response itself also have `totalMinutes` and `totalDuration` next to
+  `totalHours`. Each row also has `totalMinutesExact`, `totalMinutesBooked`, and
+  `totalDurationBooked`. External days are left out of them. A row whose days are all external is
+  left out.
+- `issues` is the list that `/booking/check` returns for the week. The time of those entries is in
+  the rows unless you pass `skipIncomplete=true`.
+- `overTarget` holds the target week that has the middle day of the preview week.
+
+### Booked minutes
+
+Many booking systems take time in steps and round each cell up, so 0:15 becomes 0:20. Rounding
+each cell on its own changes the week total. The preview rounds with the largest-remainder method
+instead, so the week keeps its exact total:
+
+1. Each cell rounds down to the `bookingGranularityMinutes` setting, 10 by default.
+2. The week target is the exact total of the week rounded to the nearest step, external hours
+   included. External hours count toward it, and their cells book nothing.
+3. Cells get one more step, largest remainder first, until the week reaches the target. A cell
+   with no time never gets time. When external hours are above the HourLog time, cells give a
+   step back instead.
+4. Each row stays within one step of its exact total when it can. On ties, the step goes to the
+   cell whose day total ends closest to the daily target, 8:00 by default.
+
+Every booked cell is a multiple of the step. The response has these totals:
+
+- `granularityMinutes`: the step. `0` books the exact minutes.
+- `targetMinutes`: the week total to book, external hours included.
+- `totalMinutesBooked`: the booked minutes of the rows.
+- `weekMinutesBooked`: `totalMinutesBooked` plus the external hours. It equals `targetMinutes`.
+- `external`: one `{ code, date, minutes, hourLogMinutes, matchedRows }` per external item.
+  `hourLogMinutes` is the exact HourLog time that the item replaced.
+
+An external code matches a row when it equals the value of one of the row's custom fields, the
+project or task name, or the first word of the project or task name. For example, `40135` matches
+the project `40135 Service Request Management`.
+
+With `layout=days`, `/booking/export` returns one row per date, project, and task with these columns:
 
 - `Date`, `Client`, `Project`, and `Task`.
 - One column per project field and per task field, such as `Project field: Booking code`.
-- `Hours`: rounded to `rounding` minutes. The default is the booking rounding setting, 15 minutes.
+- `Hours`: exact. Pass `rounding`, in minutes, to round each row to that step instead.
 - `Exact hours`.
-- `Memo`: the activities of the row with their share of the rounded hours, for example
+- `Memo`: the activities of the row with their share of the hours, for example
   `LOCK-12 Locker firmware (1.25), Code review (0.75)`. An activity is the first Jira key of an
-  entry, or its description. The shares add up to the rounded hours of the row.
+  entry, or its description. The shares add up to the hours of the row.
 
-Rows that round to zero are left out. With `skipIncomplete=true`, the export leaves out the entries
+Rows without time are left out. With `skipIncomplete=true`, the export leaves out the entries
 that the check lists.
 
 ## Planner
@@ -316,12 +501,39 @@ rewrite with the assistant off returns `400`. A rewrite the model can't answer, 
 wrong key or a stopped Ollama, returns `502` with a message that says what to do. The API key is
 encrypted with ASP.NET Data Protection and is not in the full export.
 
+## Meetings
+
+| Method | Path | Body | Returns |
+| --- | --- | --- | --- |
+| GET | `/meetings/status` | | `MeetingStatusDto`: this week's meeting share, the limit, and the review state |
+| POST | `/meetings/banner/dismiss` | | `204`. Hides the banner for the current week |
+| GET | `/meetings/series?q&limit` | | Earlier series names that contain `q`, most recent first |
+| GET | `/meetings/review?month` | | `MeetingReviewDto` for `month`. Defaults to last month |
+| PUT | `/meetings/review` | `{ month, answers: [{ seriesName, answer, note? }] }` | `MeetingReviewDto` |
+| POST | `/meetings/review/postpone` | | `204`. The review no longer opens by itself this month |
+| GET | `/meetings/reviews` | | `MeetingReviewMonthDto[]`, newest month first |
+
+`MeetingStatusDto` has these fields:
+
+- `weekStart`, `weekEnd`, `weekSeconds`, `weekMeetingSeconds`, and `weekSharePct`. A running
+  timer counts up to now. `weekSharePct` is `null` when the week has no time.
+- `limitPercent`, from the `meetingShareLimitPercent` setting. `overLimit` is `true` when the share
+  is above it. `showBanner` is `overLimit` unless the banner is hidden for this week.
+- `reviewMonth`, `reviewSeriesCount`, and `reviewAnsweredCount` for last month.
+- `reviewPending`: last month has series that aren't answered. `reviewAutoOpen`: the review is
+  pending and wasn't saved or postponed this month.
+
+`answer` is `Yes`, `No`, or `Unsure`. A note takes up to 1,000 characters. Each answer stores the
+series hours at the time of saving. Answering a series again in the same month replaces the old
+answer. `AnalyticsDto` has `meetings`: `{ meetingSeconds, totalSeconds, sharePct, types }`, with
+the time per entry type for the period and filters.
+
 ## System, progress, backups, and full export
 
 | Method | Path | Returns |
 | --- | --- | --- |
 | GET | `/system` | Version, commit, runtime, operating system, Windows service flag, start time, and time zone |
-| GET | `/progress` | Tracked seconds today and this week, the targets, and whether a timer runs. Projects with `excludedFromTargets` don't count, and a timer on one gives `isRunning: false` |
+| GET | `/progress` | Tracked seconds today and this week, the targets, and whether a timer runs. Projects with `excludedFromTargets` don't count, and a timer on one gives `isRunning: false`. Carry-overs count as on the Timesheet: time moved in counts on its target day, and time moved on no longer counts on its source day. Also the week forecast: `weekLeftSeconds`, `weekLeftPerWorkdaySeconds`, `weekFinishAt` (local time with offset, `null` when reached or out of reach at the working hours), and `weekReached` |
 | GET | `/backups` | Database path and size, backup folder, retention, last and next backup, and the backups |
 | POST | `/backups` | `201` with the new backup file |
 | GET | `/backups/{name}` | The backup file. Only names like `hourlog-20261106-093000.db` are served |
@@ -330,7 +542,9 @@ encrypted with ASP.NET Data Protection and is not in the full export.
 
 The full export has `format: "hourlog-full-export"` and `version: 2`. It holds the settings,
 custom fields, clients, projects, tasks, tags, routing rules, entries, plan items, booked
-periods, and journal notes (`dailyNotes`). It leaves out deleted entries and the undo history.
+periods, journal notes (`dailyNotes`), and meeting reviews (`meetingReviews`). Each entry has
+`type`, `seriesName`, `timeboxMinutes`, and `timeboxNotified`. An entry without `type` imports as
+`Work`. It leaves out deleted entries and the undo history.
 
 Version 2 added `hourlyRate` and `currency` to each client and `hourlyRate` to each project. The
 import still reads version 1 files, where the missing fields mean no rate and `EUR`. It refuses a
@@ -371,6 +585,7 @@ its checksum, or when the service doesn't run as a Windows service.
 - `changed`: sent after every write. Bursts of writes collapse into one event.
 - `notify`: a reminder as JSON, `{ kind, title, message, at }`.
 
-`kind` is one of `no-timer`, `long-timer`, `end-of-day`, `sleep`, or `week-not-booked`. The service
+`kind` is one of `no-timer`, `long-timer`, `end-of-day`, `sleep`, `week-not-booked`,
+`update-ready`, `week-limit-soon`, `week-limit`, `timebox-soon`, or `timebox`. The service
 checks reminders every 30 seconds and follows the working days, hours, and thresholds in the
 settings.
